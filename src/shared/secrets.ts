@@ -22,13 +22,25 @@ export interface SalesforceSecrets {
   refreshToken?: string; // Long-lived refresh token
 }
 
+/**
+ * OPERA Cloud secrets configuration
+ *
+ * For webhook-only integration (current implementation):
+ * - Only webhookSignatureKey is needed
+ * - OAuth fields (apiBaseUrl, clientId, etc.) are NOT needed
+ * - We receive webhooks FROM OPERA, not calling OPERA APIs
+ *
+ * For future bidirectional sync (calling OPERA APIs):
+ * - OAuth fields are required for Client Credentials flow
+ * - See archive/future-enhancements/opera-client.ts for implementation
+ */
 export interface OperaSecrets {
-  apiBaseUrl: string;    // e.g., https://api.oracle.com/opera/v1
-  clientId: string;      // OAuth Client ID
-  clientSecret: string;  // OAuth Client Secret
-  tokenUrl: string;      // OAuth token endpoint
-  webhookSignatureKey?: string;  // For webhook verification
-  scope?: string;        // OAuth scopes if required
+  apiBaseUrl: string;    // e.g., https://api.oracle.com/opera/v1 (only for API calls)
+  clientId: string;      // OAuth Client ID (only for API calls)
+  clientSecret: string;  // OAuth Client Secret (only for API calls)
+  tokenUrl: string;      // OAuth token endpoint (only for API calls)
+  webhookSignatureKey?: string;  // For webhook verification (webhook-only integration)
+  scope?: string;        // OAuth scopes if required (only for API calls)
 }
 
 /**

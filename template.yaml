@@ -19,7 +19,7 @@ Parameters:
   OperaSecretName:
     Type: String
     Default: opera-sync/opera
-    Description: Name of the AWS Secrets Manager secret containing OPERA Cloud OAuth 2.0 credentials
+    Description: Name of the AWS Secrets Manager secret containing OPERA webhook signature key
 
 Resources:
   # SQS Queue for OPERA events

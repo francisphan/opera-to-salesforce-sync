@@ -69,52 +69,54 @@ opera-to-salesforce-sync/
 npm install
 ```
 
-### 2. Configure OAuth 2.0 Credentials
+### 2. Configure Credentials
 
-The integration uses **OAuth 2.0** for secure authentication with both Salesforce and OPERA Cloud.
+**📖 READ THIS FIRST:** [ACTUAL_CREDENTIALS_NEEDED.md](ACTUAL_CREDENTIALS_NEEDED.md) - Complete credential guide
 
-**📖 First, set up your OAuth applications:**
+The integration uses:
+- **Salesforce OAuth 2.0** - For pushing data to Salesforce (REQUIRED)
+- **OPERA Webhook Signature** - For verifying webhooks (OPTIONAL but recommended)
 
-- **Salesforce**: [OAuth Credentials Guide](docs/OAUTH_CREDENTIALS.md#salesforce-oauth-20-credentials)
-  - Create Connected App
-  - Generate certificate (JWT flow) or get refresh token
-- **OPERA Cloud**: [OAuth Credentials Guide](docs/OAUTH_CREDENTIALS.md#opera-cloud-oauth-20-credentials)
-  - Register application in Oracle Cloud
-  - Get Client ID, Client Secret, and API endpoints
+**You do NOT need OPERA OAuth** - This is a webhook-based integration (OPERA calls you).
 
-**Once you have OAuth credentials**, store them securely in AWS Secrets Manager:
+#### Quick Setup
+
+**Step 1:** Set up Salesforce OAuth (choose one):
+- **JWT Bearer Flow** (Recommended) - [Setup Guide](docs/OAUTH_CREDENTIALS.md#option-1-jwt-bearer-token-flow-recommended)
+  - Create Connected App in Salesforce
+  - Generate certificate and private key
+  - Upload certificate to Connected App
+- **Refresh Token Flow** - [Setup Guide](docs/OAUTH_CREDENTIALS.md#option-2-refresh-token-flow)
+  - Obtain refresh token through OAuth web flow
+
+**Step 2:** Run the setup script:
 
 ```bash
-chmod +x scripts/setup-oauth-secrets.sh
-./scripts/setup-oauth-secrets.sh us-east-1
+chmod +x scripts/setup-secrets.sh
+./scripts/setup-secrets.sh us-east-1
 ```
 
-The script will prompt you for:
+**The script will prompt you for:**
 
-**Salesforce (choose one flow):**
-- **JWT Bearer Flow** (Recommended):
+**Salesforce OAuth** (choose one flow):
+- **JWT Bearer Flow** (Recommended for server-to-server):
   - Instance URL
   - Client ID (Consumer Key)
   - Client Secret
-  - Username
-  - Private Key
+  - Username (identifier only, not for password auth)
+  - Private Key (from certificate)
 - **Refresh Token Flow** (Alternative):
   - Instance URL
   - Client ID
   - Client Secret
   - Refresh Token
 
-**OPERA Cloud:**
-- API Base URL
-- OAuth Client ID
-- OAuth Client Secret
-- Token URL
-- Scopes (optional)
-- Webhook Signature Key (optional)
+**OPERA Webhook** (optional but recommended):
+- Webhook Signature Key (for verifying webhooks are from OPERA)
 
 This creates two KMS-encrypted secrets in Secrets Manager:
-- `opera-sync/salesforce` - Salesforce OAuth credentials
-- `opera-sync/opera` - OPERA OAuth credentials
+- `opera-sync/salesforce` - Salesforce OAuth 2.0 credentials (REQUIRED)
+- `opera-sync/opera` - OPERA webhook signature key (OPTIONAL)
 
 > **Security**: OAuth 2.0 tokens are more secure than passwords. Secrets Manager encrypts credentials with KMS. Lambda functions retrieve and cache tokens at runtime.
 

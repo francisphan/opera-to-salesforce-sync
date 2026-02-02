@@ -1,4 +1,6 @@
-# What Credentials Do You Actually Need?
+# ⭐ START HERE: What Credentials Do You Actually Need?
+
+> **This is the main guide for setting up credentials.** For detailed Salesforce OAuth setup, see [docs/OAUTH_CREDENTIALS.md](docs/OAUTH_CREDENTIALS.md).
 
 ## Current Integration Architecture
 
@@ -95,7 +97,8 @@ If you **also need to fetch data** from OPERA (e.g., look up additional guest in
 I'll create a simplified version that focuses on what you actually need:
 
 ```bash
-./scripts/setup-minimal-secrets.sh us-east-1
+chmod +x scripts/setup-secrets.sh
+./scripts/setup-secrets.sh us-east-1
 ```
 
 **Prompts for:**

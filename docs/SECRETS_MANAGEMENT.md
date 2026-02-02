@@ -93,11 +93,11 @@ Lambda Function → Secrets Manager (KMS encrypted) → Retrieve OAuth credentia
 
 ### Option 1: Automated Setup (Recommended)
 
-Use the simplified setup script for webhook-based integration:
+Use the setup script for webhook-based integration:
 
 ```bash
-chmod +x scripts/setup-minimal-secrets.sh
-./scripts/setup-minimal-secrets.sh us-east-1
+chmod +x scripts/setup-secrets.sh
+./scripts/setup-secrets.sh us-east-1
 ```
 
 **The script will:**
@@ -201,7 +201,7 @@ aws secretsmanager get-secret-value \
 ### Option 1: Re-run setup script
 
 ```bash
-./scripts/setup-minimal-secrets.sh us-east-1
+./scripts/setup-secrets.sh us-east-1
 ```
 
 The script automatically updates existing secrets.
@@ -411,7 +411,7 @@ AWS Secrets Manager supports automatic rotation with a Lambda function:
 aws secretsmanager list-secrets --region us-east-1 | grep opera-sync
 
 # Create secret if missing
-./scripts/setup-minimal-secrets.sh us-east-1
+./scripts/setup-secrets.sh us-east-1
 ```
 
 ### Error: "AccessDeniedException"
@@ -436,7 +436,7 @@ aws secretsmanager get-secret-value \
   --output text | jq .
 
 # If invalid, re-run setup script
-./scripts/setup-minimal-secrets.sh us-east-1
+./scripts/setup-secrets.sh us-east-1
 ```
 
 ### Error: "Salesforce OAuth authentication failed"
@@ -492,7 +492,7 @@ curl -X POST "$INSTANCE_URL/services/oauth2/token" \
 ```
 
 **If test fails:**
-1. Re-run setup script: `./scripts/setup-minimal-secrets.sh us-east-1`
+1. Re-run setup script: `./scripts/setup-secrets.sh us-east-1`
 2. Verify Connected App settings in Salesforce
 3. Check CloudWatch logs for detailed error messages
 
