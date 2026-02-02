@@ -1,0 +1,32 @@
+{
+  "name": "opera-to-salesforce-sync",
+  "version": "1.0.0",
+  "description": "AWS Lambda integration to sync OPERA Cloud events to Salesforce",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc && npm run bundle",
+    "bundle": "esbuild src/receiver/handler.ts --bundle --platform=node --target=node20 --outfile=dist/receiver/handler.js --external:@aws-sdk/* && esbuild src/processor/handler.ts --bundle --platform=node --target=node20 --outfile=dist/processor/handler.js --external:@aws-sdk/*",
+    "watch": "tsc --watch",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "keywords": [
+    "opera",
+    "salesforce",
+    "aws",
+    "lambda",
+    "webhook"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.700.0",
+    "@aws-sdk/client-sqs": "^3.700.0",
+    "jsforce": "^2.0.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/node": "^20.17.9",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}
