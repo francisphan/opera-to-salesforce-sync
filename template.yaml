@@ -21,6 +21,14 @@ Parameters:
     Default: opera-sync/opera
     Description: Name of the AWS Secrets Manager secret containing OPERA webhook signature key
 
+  AlertEmails:
+    Type: String
+    Default: ""
+    Description: Comma-separated list of email addresses to receive CloudWatch alarm notifications (e.g. admin@example.com,ops@example.com). Leave empty to skip email notifications.
+
+Conditions:
+  HasAlertEmails: !Not [!Equals [!Ref AlertEmails, '']]
+
 Resources:
   # SQS Queue for OPERA events
   OperaEventsQueue:
@@ -29,6 +37,7 @@ Resources:
       QueueName: opera-events-queue
       VisibilityTimeout: 70  # Must be greater than Lambda timeout
       MessageRetentionPeriod: 345600  # 4 days
+      SqsManagedSseEnabled: true  # Enable encryption at rest
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
         maxReceiveCount: 3
@@ -39,6 +48,16 @@ Resources:
     Properties:
       QueueName: opera-events-dlq
       MessageRetentionPeriod: 1209600  # 14 days
+      SqsManagedSseEnabled: true  # Enable encryption at rest
+
+  # SNS Topic for CloudWatch Alarms
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmails
+    Properties:
+      TopicName: opera-sync-alerts
+      DisplayName: OPERA Salesforce Sync Alerts
+      KmsMasterKeyId: alias/aws/sns  # Enable encryption at rest
 
   # CloudWatch Alarm for DLQ
   DLQAlarm:
@@ -56,6 +75,10 @@ Resources:
       Dimensions:
         - Name: QueueName
           Value: !GetAtt DeadLetterQueue.QueueName
+      AlarmActions: !If
+        - HasAlertEmails
+        - [!Ref AlertTopic]
+        - !Ref AWS::NoValue
 
   # Webhook Receiver Lambda Function
   ReceiverFunction:
@@ -66,13 +89,12 @@ Resources:
       Handler: dist/receiver/handler.handler
       Timeout: 10
       FunctionUrlConfig:
-        AuthType: NONE
+        AuthType: NONE  # OPERA webhooks can't use AWS_IAM auth; implement signature verification in code
         InvokeMode: BUFFERED
       Environment:
         Variables:
           SQS_QUEUE_URL: !Ref OperaEventsQueue
           OPERA_SECRET_NAME: !Ref OperaSecretName
-          AWS_REGION: !Ref AWS::Region
       Policies:
         - SQSSendMessagePolicy:
             QueueName: !GetAtt OperaEventsQueue.QueueName
@@ -94,7 +116,6 @@ Resources:
       Environment:
         Variables:
           SALESFORCE_SECRET_NAME: !Ref SalesforceSecretName
-          AWS_REGION: !Ref AWS::Region
       Policies:
         - Statement:
             - Effect: Allow
@@ -126,6 +147,10 @@ Resources:
       Dimensions:
         - Name: FunctionName
           Value: !Ref ProcessorFunction
+      AlarmActions: !If
+        - HasAlertEmails
+        - [!Ref AlertTopic]
+        - !Ref AWS::NoValue
 
   # CloudWatch Alarm for Receiver errors
   ReceiverErrorAlarm:
@@ -143,6 +168,10 @@ Resources:
       Dimensions:
         - Name: FunctionName
           Value: !Ref ReceiverFunction
+      AlarmActions: !If
+        - HasAlertEmails
+        - [!Ref AlertTopic]
+        - !Ref AWS::NoValue
 
 Outputs:
   WebhookUrl:
@@ -164,3 +193,12 @@ Outputs:
   ProcessorFunctionArn:
     Description: Processor Lambda Function ARN
     Value: !GetAtt ProcessorFunction.Arn
+
+  AlertTopicArn:
+    Description: SNS Topic ARN for CloudWatch alarms (subscribe emails to this topic)
+    Value: !If
+      - HasAlertEmails
+      - !Ref AlertTopic
+      - "Not configured - provide AlertEmail parameter to enable"
+    Export:
+      Name: !Sub "${AWS::StackName}-AlertTopicArn"

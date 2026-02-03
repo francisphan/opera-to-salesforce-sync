@@ -105,41 +105,7 @@ Total Lambda: $1.38/month
 
 ---
 
-### 2. API Gateway (HTTP API)
-
-**Pricing:**
-- First 1M requests/month: $1.00 per million
-
-#### Mid-Sized Property
-
-```
-Requests: 4,500/month
-Cost: 4,500 / 1,000,000 × $1.00 = $0.0045
-
-Total API Gateway: $0.00/month (rounds to $0.00)
-```
-
-#### Large Property
-
-```
-Requests: 22,500/month
-Cost: 22,500 / 1,000,000 × $1.00 = $0.023
-
-Total API Gateway: $0.02/month
-```
-
-#### Enterprise
-
-```
-Requests: 150,000/month
-Cost: 150,000 / 1,000,000 × $1.00 = $0.15
-
-Total API Gateway: $0.15/month
-```
-
----
-
-### 3. SQS (Simple Queue Service)
+### 2. SQS (Simple Queue Service)
 
 **Requests per event:**
 - 1 SendMessage (from Receiver)
@@ -180,7 +146,7 @@ Total SQS: $0.00/month
 
 ---
 
-### 4. AWS Secrets Manager
+### 3. AWS Secrets Manager
 
 **Secrets:**
 - `opera-sync/salesforce` (Salesforce OAuth)
@@ -206,7 +172,7 @@ Total Secrets Manager: $0.80/month
 
 ---
 
-### 5. CloudWatch
+### 4. CloudWatch
 
 **Components:**
 - Logs (from both Lambda functions)
@@ -262,7 +228,6 @@ Total CloudWatch: $0.01/month
 | Service | Cost |
 |---------|------|
 | Lambda | $0.04 |
-| API Gateway | $0.00 |
 | SQS | $0.00 |
 | Secrets Manager | $0.80 |
 | CloudWatch | $0.00 |
@@ -277,13 +242,12 @@ Total CloudWatch: $0.01/month
 | Service | Cost |
 |---------|------|
 | Lambda | $0.21 |
-| API Gateway | $0.02 |
 | SQS | $0.00 |
 | Secrets Manager | $0.80 |
 | CloudWatch | $0.00 |
-| **TOTAL** | **$1.03/month** |
+| **TOTAL** | **$1.01/month** |
 
-**Per event:** $0.000046 (~$0.00005 per event)
+**Per event:** $0.000045 (~$0.00005 per event)
 
 ---
 
@@ -292,13 +256,12 @@ Total CloudWatch: $0.01/month
 | Service | Cost |
 |---------|------|
 | Lambda | $1.38 |
-| API Gateway | $0.15 |
 | SQS | $0.00 |
 | Secrets Manager | $0.80 |
 | CloudWatch | $0.01 |
-| **TOTAL** | **$2.34/month** |
+| **TOTAL** | **$2.19/month** |
 
-**Per event:** $0.000016 (~$0.00002 per event)
+**Per event:** $0.000015 (~$0.00002 per event)
 
 ---
 
@@ -307,8 +270,8 @@ Total CloudWatch: $0.01/month
 ```
              Monthly    Annual     Per Event
 Mid-Size     $0.84      $10.08     $0.0002
-Large        $1.03      $12.36     $0.00005
-Enterprise   $2.34      $28.08     $0.00002
+Large        $1.01      $12.12     $0.00005
+Enterprise   $2.19      $26.28     $0.00002
 ```
 
 ---
@@ -337,7 +300,7 @@ Most services stay within free tier limits:
 
 ### 4. Extremely Cost-Effective
 
-Even at enterprise scale: **$2.34/month** for a production-grade integration with:
+Even at enterprise scale: **$2.19/month** for a production-grade integration with:
 - High availability
 - Automatic retries
 - Dead letter queue
@@ -353,7 +316,7 @@ Even at enterprise scale: **$2.34/month** for a production-grade integration wit
 1. **Lambda container reuse** - Secrets cached in memory
 2. **Batch processing** - SQS batch size of 10
 3. **Right-sized memory** - 256 MB is optimal for this workload
-4. **HTTP API** - Cheaper than REST API ($1.00 vs $3.50 per million)
+4. **Lambda Function URL** - No additional cost (free)
 
 ### Optional Optimizations
 
@@ -413,8 +376,8 @@ Failures retry 3 times before going to DLQ:
 
 If you have dev + staging + production:
 - Mid-size: $0.84 × 3 = $2.52/month
-- Large: $1.03 × 3 = $3.09/month
-- Enterprise: $2.34 × 3 = $7.02/month
+- Large: $1.01 × 3 = $3.03/month
+- Enterprise: $2.19 × 3 = $6.57/month
 
 **Recommendation:** Use separate AWS accounts with AWS Organizations for consolidated billing and credits.
 
@@ -459,14 +422,14 @@ Assuming 20% year-over-year growth:
 - Year 3: $14.52
 
 **Large Property:**
-- Year 1: $12.36
-- Year 2: $14.83
-- Year 3: $17.80
+- Year 1: $12.12
+- Year 2: $14.54
+- Year 3: $17.45
 
 **Enterprise:**
-- Year 1: $28.08
-- Year 2: $33.70
-- Year 3: $40.44
+- Year 1: $26.28
+- Year 2: $31.54
+- Year 3: $37.85
 
 **Even with growth, costs remain negligible.**
 
@@ -527,7 +490,7 @@ This catches any unexpected cost increases while allowing normal operation.
 
 ### The Bottom Line
 
-**For most hotels: ~$1/month** for a production-grade, serverless integration.
+**For most hotels: $0.84-$2.19/month** for a production-grade, serverless integration.
 
 **Key factors:**
 - ✅ Extremely cost-effective
@@ -535,6 +498,7 @@ This catches any unexpected cost increases while allowing normal operation.
 - ✅ No server maintenance
 - ✅ Pay only for what you use
 - ✅ Most costs within AWS free tier
+- ✅ Lambda Function URL eliminates API Gateway costs
 
 **Secrets Manager ($0.80/month) is the primary cost**, but it provides:
 - KMS encryption
@@ -554,8 +518,8 @@ This catches any unexpected cost increases while allowing normal operation.
 - Trade-off: Loss of automatic rotation and some security features
 
 **"What if traffic spikes 10x?"**
-- Mid-size (45,000 events): ~$1.50/month
-- Large (225,000 events): ~$3.50/month
+- Mid-size (45,000 events): ~$1.30/month
+- Large (225,000 events): ~$3.30/month
 - Still incredibly cheap due to serverless architecture
 
 **"What about data transfer costs?"**

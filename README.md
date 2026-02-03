@@ -1,18 +1,18 @@
-# OPERA Cloud to Salesforce Sync
+# OPERA PMS to Salesforce Sync
 
-AWS Lambda-based integration that listens to OPERA Cloud Business Events via webhooks and syncs data to Salesforce using an SQS queue for resilient processing.
+AWS Lambda-based integration that listens to OPERA PMS Business Events via webhooks and syncs data to Salesforce using an SQS queue for resilient processing.
 
 ## Architecture
 
 ```
-OPERA Cloud → API Gateway → Lambda (Receiver) → SQS Queue → Lambda (Processor) → Salesforce
-                                                      ↓
-                                                Dead Letter Queue
+OPERA PMS → Lambda Function URL → Lambda (Receiver) → SQS Queue → Lambda (Processor) → Salesforce
+                                                           ↓
+                                                   Dead Letter Queue
 ```
 
 ## Features
 
-- **Webhook Receiver**: Accepts OPERA Cloud webhook events via API Gateway
+- **Webhook Receiver**: Accepts OPERA PMS webhook events via Lambda Function URL
 - **Resilient Processing**: Uses SQS queue with automatic retries and Dead Letter Queue
 - **Salesforce Integration**: Creates Account records in Salesforce
 - **Secure Secrets Management**: Uses AWS Secrets Manager with KMS encryption for credentials
@@ -24,8 +24,8 @@ OPERA Cloud → API Gateway → Lambda (Receiver) → SQS Queue → Lambda (Proc
 
 - **Language**: TypeScript (Node.js 20.x)
 - **Infrastructure**: AWS SAM (Serverless Application Model)
-- **AWS Services**: Lambda, API Gateway, SQS, CloudWatch, Secrets Manager (with KMS encryption)
-- **External APIs**: OPERA Cloud webhooks, Salesforce REST API
+- **AWS Services**: Lambda, SQS, CloudWatch, Secrets Manager (with KMS encryption)
+- **External APIs**: OPERA PMS webhooks, Salesforce REST API
 
 ## Project Structure
 
@@ -59,7 +59,7 @@ opera-to-salesforce-sync/
 - [AWS CLI](https://aws.amazon.com/cli/) configured with credentials
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html)
 - Salesforce account with API access
-- OPERA Cloud account with webhook configuration access
+- OPERA PMS account with webhook configuration access
 
 ## Setup
 
@@ -140,6 +140,9 @@ During the guided deployment, provide:
 - **AWS Region**: Same region where you created secrets (e.g., `us-east-1`)
 - **SalesforceSecretName**: `opera-sync/salesforce` (default)
 - **OperaSecretName**: `opera-sync/opera` (default, optional)
+- **AlertEmails**: Email addresses for alarm notifications (comma-separated, optional)
+  - Example: `admin@example.com,ops@example.com`
+  - Leave empty to skip email notifications
 - Confirm changeset: `y`
 - Allow SAM CLI IAM role creation: `y`
 
@@ -147,9 +150,19 @@ The Lambda functions are automatically granted permission to read these secrets.
 
 After deployment, note the **WebhookUrl** in the outputs.
 
-### 5. Configure OPERA Cloud Webhooks
+#### Optional: Subscribe Additional Emails to Alerts
 
-1. Log into your OPERA Cloud admin portal
+If you want to add more email addresses after deployment:
+
+```bash
+./scripts/subscribe-alerts.sh us-east-1 newadmin@example.com
+```
+
+Each email will receive a confirmation email from AWS SNS that must be confirmed.
+
+### 5. Configure OPERA PMS Webhooks
+
+1. Log into your OPERA PMS admin portal (Cloud or on-premises)
 2. Navigate to webhook configuration
 3. Add new webhook endpoint:
    - **URL**: The WebhookUrl from SAM deployment output
@@ -179,7 +192,7 @@ The integration maps OPERA events to Salesforce Account fields:
 
 If an event is missing `email` or `phone`, the integration will:
 1. Still create the Account record
-2. Set `Description` to: `Synced from OPERA Cloud - Missing: Email, Phone`
+2. Set `Description` to: `Synced from OPERA PMS - Missing: Email, Phone`
 3. Log a warning in CloudWatch
 
 See [docs/QUERYING_INCOMPLETE_RECORDS.md](docs/QUERYING_INCOMPLETE_RECORDS.md) for queries to find and follow up on incomplete records.
@@ -201,7 +214,7 @@ The integration currently uses `create()` which allows duplicate records. To pre
 ### Test Webhook Receiver
 
 ```bash
-curl -X POST https://your-api-gateway-url/webhook \
+curl -X POST https://your-function-url.lambda-url.us-east-1.on.aws/ \
   -H "Content-Type: application/json" \
   -d '{
     "eventType": "reservation.created",
@@ -245,7 +258,7 @@ Send invalid data to trigger error paths:
 
 ```bash
 # Missing required fields
-curl -X POST https://your-api-gateway-url/webhook \
+curl -X POST https://your-function-url.lambda-url.us-east-1.on.aws/ \
   -H "Content-Type: application/json" \
   -d '{"invalid": "data"}'
 ```
@@ -264,6 +277,13 @@ The deployment creates alarms for:
 1. **DLQ Messages**: Triggers when messages appear in Dead Letter Queue
 2. **Processor Errors**: Triggers when processor Lambda has >5 errors in 5 minutes
 3. **Receiver Errors**: Triggers when receiver Lambda has >5 errors in 5 minutes
+
+**Email Notifications**: If you provided `AlertEmails` during deployment, you'll receive email notifications when these alarms trigger. Each email address must confirm the subscription via the confirmation email from AWS SNS.
+
+To add more email addresses after deployment:
+```bash
+./scripts/subscribe-alerts.sh us-east-1 newemail@example.com
+```
 
 ### Metrics to Monitor
 
@@ -287,8 +307,8 @@ sam logs -n ProcessorFunction --stack-name opera-salesforce-sync --tail
 
 ### Webhook not receiving events
 
-1. Check API Gateway endpoint is correct in OPERA
-2. Verify API Gateway logs in CloudWatch
+1. Check Lambda Function URL is correct in OPERA
+2. Verify Lambda function logs in CloudWatch
 3. Test webhook with curl command above
 
 ### Events not reaching Salesforce

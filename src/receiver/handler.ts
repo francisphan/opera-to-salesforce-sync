@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { logger } from '../shared/logger';
 import { OperaEvent, SQSMessageBody } from '../shared/types';
 import { getOperaSecrets } from '../shared/secrets';
+import { parseOxiXml, isXml } from '../shared/xml-parser';
 
 const sqsClient = new SQSClient({ region: process.env.AWS_REGION || 'us-east-1' });
 const QUEUE_URL = process.env.SQS_QUEUE_URL;
@@ -45,12 +46,29 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
       return errorResponse(401, 'Invalid webhook signature');
     }
 
+    // Detect content type and parse accordingly
+    const contentType = event.headers['content-type'] || event.headers['Content-Type'] || '';
+    const bodyContent = event.body;
+
     let operaEvent: OperaEvent;
     try {
-      operaEvent = JSON.parse(event.body);
+      // Check if it's XML (OXI format) or JSON (OPERA Cloud format)
+      const isXmlContent = isXml(bodyContent) || contentType.includes('xml');
+
+      if (isXmlContent) {
+        logger.info('Detected OXI XML format - parsing as XML');
+        operaEvent = parseOxiXml(bodyContent);
+      } else {
+        logger.info('Detected JSON format - parsing as JSON');
+        operaEvent = JSON.parse(bodyContent);
+      }
     } catch (error) {
-      logger.error('Failed to parse request body', error);
-      return errorResponse(400, 'Invalid JSON in request body');
+      logger.error('Failed to parse request body', {
+        error,
+        contentType,
+        bodyPreview: bodyContent.substring(0, 200)
+      });
+      return errorResponse(400, 'Invalid request body format (expected JSON or XML)');
     }
 
     // Basic validation

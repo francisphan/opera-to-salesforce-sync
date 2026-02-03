@@ -242,7 +242,7 @@ npm run build && sam build && sam deploy
 - Email: _______________
 - Phone: _______________
 
-**OPERA Cloud Admin:**
+**OPERA PMS Admin:**
 - Name: _______________
 - Email: _______________
 - Support: https://docs.oracle.com/en/industries/hospitality/
@@ -275,7 +275,7 @@ aws cloudformation describe-stacks \
 sam logs -n ProcessorFunction --stack-name opera-salesforce-sync --tail
 
 # Test webhook locally
-curl -X POST <WEBHOOK_URL> \
+curl -X POST <LAMBDA_FUNCTION_URL> \
   -H "Content-Type: application/json" \
   -d '{"eventType":"reservation.created","reservationId":"TEST123","guestName":"Test User"}'
 
@@ -294,7 +294,7 @@ aws secretsmanager get-secret-value \
 - Verify secrets are valid
 
 **Level 2: AWS Support**
-- For Lambda/API Gateway/SQS issues
+- For Lambda/SQS issues
 - For infrastructure problems
 
 **Level 3: Salesforce Support**
