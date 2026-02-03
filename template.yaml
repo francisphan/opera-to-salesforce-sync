@@ -26,8 +26,16 @@ Parameters:
     Default: ""
     Description: Comma-separated list of email addresses to receive CloudWatch alarm notifications (e.g. admin@example.com,ops@example.com). Leave empty to skip email notifications.
 
+  SlackWebhookUrl:
+    Type: String
+    Default: ""
+    Description: Slack incoming webhook URL for alarm notifications (e.g. https://hooks.slack.com/services/YOUR/WEBHOOK/URL). Leave empty to skip Slack notifications.
+    NoEcho: true
+
 Conditions:
   HasAlertEmails: !Not [!Equals [!Ref AlertEmails, '']]
+  HasSlackWebhook: !Not [!Equals [!Ref SlackWebhookUrl, '']]
+  HasAnyAlerts: !Or [!Condition HasAlertEmails, !Condition HasSlackWebhook]
 
 Resources:
   # SQS Queue for OPERA events
@@ -53,11 +61,132 @@ Resources:
   # SNS Topic for CloudWatch Alarms
   AlertTopic:
     Type: AWS::SNS::Topic
-    Condition: HasAlertEmails
+    Condition: HasAnyAlerts
     Properties:
       TopicName: opera-sync-alerts
       DisplayName: OPERA Salesforce Sync Alerts
       KmsMasterKeyId: alias/aws/sns  # Enable encryption at rest
+
+  # Lambda Function to forward SNS to Slack
+  SlackNotifierFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasSlackWebhook
+    Properties:
+      FunctionName: opera-sync-slack-notifier
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Timeout: 10
+      Environment:
+        Variables:
+          SLACK_WEBHOOK_URL: !Ref SlackWebhookUrl
+      InlineCode: |
+        const https = require('https');
+        const url = require('url');
+
+        exports.handler = async (event) => {
+          const webhookUrl = process.env.SLACK_WEBHOOK_URL;
+          if (!webhookUrl) {
+            console.log('No Slack webhook URL configured');
+            return;
+          }
+
+          const message = JSON.parse(event.Records[0].Sns.Message);
+          const subject = event.Records[0].Sns.Subject || 'CloudWatch Alarm';
+
+          // Parse alarm details
+          const alarmName = message.AlarmName || 'Unknown Alarm';
+          const alarmDescription = message.AlarmDescription || '';
+          const newState = message.NewStateValue || 'UNKNOWN';
+          const reason = message.NewStateReason || '';
+          const timestamp = message.StateChangeTime || new Date().toISOString();
+
+          // Determine color based on state
+          const color = newState === 'ALARM' ? 'danger' : newState === 'OK' ? 'good' : 'warning';
+          const emoji = newState === 'ALARM' ? '🚨' : newState === 'OK' ? '✅' : '⚠️';
+
+          // Build Slack message
+          const slackMessage = {
+            username: 'OPERA Salesforce Sync',
+            icon_emoji: ':bell:',
+            attachments: [{
+              color: color,
+              title: `${emoji} ${subject}`,
+              fields: [
+                {
+                  title: 'Alarm',
+                  value: alarmName,
+                  short: true
+                },
+                {
+                  title: 'State',
+                  value: newState,
+                  short: true
+                },
+                {
+                  title: 'Description',
+                  value: alarmDescription || 'No description',
+                  short: false
+                },
+                {
+                  title: 'Reason',
+                  value: reason,
+                  short: false
+                },
+                {
+                  title: 'Time',
+                  value: timestamp,
+                  short: true
+                }
+              ],
+              footer: 'CloudWatch Alarms',
+              ts: Math.floor(new Date(timestamp).getTime() / 1000)
+            }]
+          };
+
+          // Send to Slack
+          const parsedUrl = url.parse(webhookUrl);
+          const postData = JSON.stringify(slackMessage);
+
+          const options = {
+            hostname: parsedUrl.hostname,
+            port: 443,
+            path: parsedUrl.path,
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(postData)
+            }
+          };
+
+          return new Promise((resolve, reject) => {
+            const req = https.request(options, (res) => {
+              let body = '';
+              res.on('data', (chunk) => body += chunk);
+              res.on('end', () => {
+                if (res.statusCode === 200) {
+                  console.log('Successfully sent to Slack');
+                  resolve({ statusCode: 200, body: 'Success' });
+                } else {
+                  console.error('Slack API error:', res.statusCode, body);
+                  reject(new Error(`Slack API returned ${res.statusCode}`));
+                }
+              });
+            });
+
+            req.on('error', (error) => {
+              console.error('Request error:', error);
+              reject(error);
+            });
+
+            req.write(postData);
+            req.end();
+          });
+        };
+      Events:
+        SNSEvent:
+          Type: SNS
+          Properties:
+            Topic: !Ref AlertTopic
 
   # CloudWatch Alarm for DLQ
   DLQAlarm:
@@ -76,7 +205,7 @@ Resources:
         - Name: QueueName
           Value: !GetAtt DeadLetterQueue.QueueName
       AlarmActions: !If
-        - HasAlertEmails
+        - HasAnyAlerts
         - [!Ref AlertTopic]
         - !Ref AWS::NoValue
 
@@ -148,7 +277,7 @@ Resources:
         - Name: FunctionName
           Value: !Ref ProcessorFunction
       AlarmActions: !If
-        - HasAlertEmails
+        - HasAnyAlerts
         - [!Ref AlertTopic]
         - !Ref AWS::NoValue
 
@@ -169,7 +298,7 @@ Resources:
         - Name: FunctionName
           Value: !Ref ReceiverFunction
       AlarmActions: !If
-        - HasAlertEmails
+        - HasAnyAlerts
         - [!Ref AlertTopic]
         - !Ref AWS::NoValue
 
