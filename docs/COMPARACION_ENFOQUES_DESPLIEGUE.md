@@ -799,25 +799,25 @@ aws secretsmanager get-secret-value \
 
 ### Elegir Enfoque Basado en Archivos Si:
 
-✅ **El presupuesto es la preocupación principal** (sin costos de infraestructura adicional)
-✅ **Licencia OXI no disponible** (exportación estándar OPERA es suficiente)
-✅ **Latencia de sincronización de 2-4 horas es aceptable** (procesamiento por lotes está bien)
-✅ **Servidor Windows existente disponible** (puede hospedar el ejecutable)
-✅ **Manejo de errores simple aceptable** (intervención manual para fallos)
-✅ **Propiedad pequeña a mediana** (volumen de datos manejable)
-✅ **Equipo con experiencia en administración de servidores Windows**
-✅ **Entorno de red restrictivo** (solo acceso a Salesforce permitido)
+- ✅ **El presupuesto es la preocupación principal** (sin costos de infraestructura adicional)
+- ✅ **Licencia OXI no disponible** (exportación estándar OPERA es suficiente)
+- ✅ **Latencia de sincronización de 2-4 horas es aceptable** (procesamiento por lotes está bien)
+- ✅ **Servidor Windows existente disponible** (puede hospedar el ejecutable)
+- ✅ **Manejo de errores simple aceptable** (intervención manual para fallos)
+- ✅ **Propiedad pequeña a mediana** (volumen de datos manejable)
+- ✅ **Equipo con experiencia en administración de servidores Windows**
+- ✅ **Entorno de red restrictivo** (solo acceso a Salesforce permitido)
 
 ### Elegir Enfoque OXI Webhook Si:
 
-✅ **Sincronización en tiempo real requerida** (actualizaciones inmediatas necesarias)
-✅ **Licencia OXI disponible** (ya licenciada o presupuesto aprobado)
-✅ **Alto volumen o carga variable** (necesidad de auto-escalado)
-✅ **Estrategia cloud-first** (preferir arquitectura serverless)
-✅ **Monitoreo de nivel empresarial requerido** (integración CloudWatch)
-✅ **Recuperación automática de errores preferida** (DLQ + reintentos)
-✅ **Equipo tiene experiencia AWS** (o dispuesto a aprender)
-✅ **Extensibilidad futura importante** (más fácil agregar características)
+- ✅ **Sincronización en tiempo real requerida** (actualizaciones inmediatas necesarias)
+- ✅ **Licencia OXI disponible** (ya licenciada o presupuesto aprobado)
+- ✅ **Alto volumen o carga variable** (necesidad de auto-escalado)
+- ✅ **Estrategia cloud-first** (preferir arquitectura serverless)
+- ✅ **Monitoreo de nivel empresarial requerido** (integración CloudWatch)
+- ✅ **Recuperación automática de errores preferida** (DLQ + reintentos)
+- ✅ **Equipo tiene experiencia AWS** (o dispuesto a aprender)
+- ✅ **Extensibilidad futura importante** (más fácil agregar características)
 
 ### ¿No Puede Decidir? Considere Enfoque Híbrido:
 

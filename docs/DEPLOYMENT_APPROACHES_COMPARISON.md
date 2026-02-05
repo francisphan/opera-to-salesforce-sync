@@ -799,25 +799,25 @@ aws secretsmanager get-secret-value \
 
 ### Choose File-Based Approach If:
 
-✅ **Budget is primary concern** (no additional infrastructure costs)
-✅ **OXI license not available** (standard OPERA export is sufficient)
-✅ **2-4 hour sync latency is acceptable** (batch processing is fine)
-✅ **Existing Windows server available** (can host the executable)
-✅ **Simple error handling acceptable** (manual intervention for failures)
-✅ **Small-to-medium property** (manageable data volume)
-✅ **Team experienced with Windows server management**
-✅ **Restrictive network environment** (only Salesforce access allowed)
+- ✅ **Budget is primary concern** (no additional infrastructure costs)
+- ✅ **OXI license not available** (standard OPERA export is sufficient)
+- ✅ **2-4 hour sync latency is acceptable** (batch processing is fine)
+- ✅ **Existing Windows server available** (can host the executable)
+- ✅ **Simple error handling acceptable** (manual intervention for failures)
+- ✅ **Small-to-medium property** (manageable data volume)
+- ✅ **Team experienced with Windows server management**
+- ✅ **Restrictive network environment** (only Salesforce access allowed)
 
 ### Choose OXI Webhook Approach If:
 
-✅ **Real-time sync required** (immediate updates needed)
-✅ **OXI license available** (already licensed or budget approved)
-✅ **High volume or variable load** (need auto-scaling)
-✅ **Cloud-first strategy** (prefer serverless architecture)
-✅ **Enterprise-grade monitoring required** (CloudWatch integration)
-✅ **Automatic error recovery preferred** (DLQ + retries)
-✅ **Team has AWS experience** (or willing to learn)
-✅ **Future extensibility important** (easier to add features)
+- ✅ **Real-time sync required** (immediate updates needed)
+- ✅ **OXI license available** (already licensed or budget approved)
+- ✅ **High volume or variable load** (need auto-scaling)
+- ✅ **Cloud-first strategy** (prefer serverless architecture)
+- ✅ **Enterprise-grade monitoring required** (CloudWatch integration)
+- ✅ **Automatic error recovery preferred** (DLQ + retries)
+- ✅ **Team has AWS experience** (or willing to learn)
+- ✅ **Future extensibility important** (easier to add features)
 
 ### Can't Decide? Consider Hybrid Approach:
 
