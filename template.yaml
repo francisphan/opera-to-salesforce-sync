@@ -354,13 +354,15 @@ Resources:
         - [!Ref AlertTopic]
         - !Ref AWS::NoValue
 
-  # CloudWatch Alarm for Receiver errors
+  # CloudWatch Alarm for Receiver errors. The receiver catches its errors and answers 500,
+  # which the Lambda Errors metric does not count; the Function URL's 5xx metric counts
+  # those as well as crashes and timeouts.
   ReceiverErrorAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: opera-receiver-errors
-      AlarmDescription: Alert when receiver Lambda has errors
-      MetricName: Errors
+      AlarmDescription: Alert when the receiver answers webhooks with 5xx errors
+      MetricName: Url5xxCount
       Namespace: AWS/Lambda
       Statistic: Sum
       Period: 300

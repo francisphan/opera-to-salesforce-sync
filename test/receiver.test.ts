@@ -53,3 +53,11 @@ test('a JSON event is still queued', async () => {
   assert.equal(JSON.parse(response.body).reservationId, 'J1');
   assert.equal(sent.length, 1);
 });
+
+test('a numeric reservation ID in a JSON event is sent to SQS as a string', async () => {
+  const response = await post(JSON.stringify({ eventType: 'reservation.created', reservationId: 12345 }));
+  assert.equal(response.statusCode, 200);
+  assert.equal(sent.length, 1);
+  assert.strictEqual(sent[0].MessageAttributes.reservationId.StringValue, '12345');
+  assert.strictEqual(JSON.parse(sent[0].MessageBody).operaEvent.reservationId, '12345');
+});

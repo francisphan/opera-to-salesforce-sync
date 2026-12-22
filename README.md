@@ -276,7 +276,7 @@ The deployment creates alarms for:
 
 1. **DLQ Messages**: Triggers when messages appear in Dead Letter Queue
 2. **Processor Errors**: Triggers when processor Lambda has >5 errors in 5 minutes
-3. **Receiver Errors**: Triggers when receiver Lambda has >5 errors in 5 minutes
+3. **Receiver Errors**: Triggers when the receiver answers >5 webhooks with a 5xx error in 5 minutes
 
 **Email Notifications**: If you provided `AlertEmails` during deployment, you'll receive email notifications when these alarms trigger. Each email address must confirm the subscription via the confirmation email from AWS SNS.
 

@@ -77,6 +77,10 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         logger.warn('Missing required fields in OPERA event', { operaEvent });
         return errorResponse(400, 'Missing required fields: eventType and reservationId');
       }
+      // JSON may carry the ID as a number; SQS attributes and Salesforce need text
+      if (typeof operaEvent.reservationId === 'number') {
+        operaEvent.reservationId = String(operaEvent.reservationId);
+      }
     }
 
     for (const operaEvent of operaEvents) {
