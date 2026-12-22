@@ -4,19 +4,41 @@
  */
 
 import { XMLParser } from 'fast-xml-parser';
-import { OperaEvent } from './types';
+import { OperaAddress, OperaEvent } from './types';
 import { logger } from './logger';
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
   textNodeName: '#text',
-  parseAttributeValue: true,
+  // Keep every value as text: IDs, phones and postcodes are not numbers
+  parseAttributeValue: false,
+  parseTagValue: false,
+  ignoreDeclaration: true,
+  ignorePiTags: true,
   trimValues: true
 });
 
 /**
- * Parse OXI XML message and convert to OperaEvent
+ * The parser returns an array only when an element is repeated
+ */
+function asArray(value: any): any[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Text of an element, or of its first occurrence if repeated.
+ * An element with attributes is parsed as an object with its text in '#text'.
+ */
+function text(value: any): string {
+  const first = asArray(value)[0];
+  return (typeof first === 'object' ? first?.['#text'] : first) || '';
+}
+
+/**
+ * Parse OXI XML message and convert to OperaEvents, one per reservation or profile.
+ * reservationId is empty when the message has none; the receiver rejects those.
  *
  * OXI XML structure (typical):
  * <OTA_HotelResNotifRQ>
@@ -64,7 +86,7 @@ const xmlParser = new XMLParser({
  *   </HotelReservations>
  * </OTA_HotelResNotifRQ>
  */
-export function parseOxiXml(xmlString: string): OperaEvent {
+export function parseOxiXml(xmlString: string): OperaEvent[] {
   try {
     const parsed = xmlParser.parse(xmlString);
 
@@ -80,12 +102,20 @@ export function parseOxiXml(xmlString: string): OperaEvent {
 
     // Extract based on OTA message type
     if (rootKey.includes('HotelResNotif')) {
-      return parseHotelReservationNotification(root);
+      const reservations = asArray(root.HotelReservations?.HotelReservation);
+      if (reservations.length === 0) {
+        throw new Error('No HotelReservation found in message');
+      }
+      return reservations.map(reservation => parseHotelReservation(reservation, root));
     } else if (rootKey.includes('ProfileNotif')) {
-      return parseProfileNotification(root);
+      const profiles = asArray(root.Profile);
+      if (profiles.length === 0) {
+        throw new Error('No Profile found in message');
+      }
+      return profiles.map(parseProfile);
     } else {
       // Generic fallback - try to extract common fields
-      return parseGenericOxiMessage(root, rootKey);
+      return [parseGenericOxiMessage(root, rootKey)];
     }
 
   } catch (error) {
@@ -95,51 +125,49 @@ export function parseOxiXml(xmlString: string): OperaEvent {
 }
 
 /**
- * Parse Hotel Reservation Notification (most common for reservations)
+ * Parse one HotelReservation of a Hotel Reservation Notification (most common for reservations)
  */
-function parseHotelReservationNotification(root: any): OperaEvent {
+function parseHotelReservation(reservation: any, root: any): OperaEvent {
   try {
-    const reservation = root.HotelReservations?.HotelReservation;
-    if (!reservation) {
-      throw new Error('No HotelReservation found in message');
-    }
-
-    // Extract reservation ID
+    // Extract reservation ID: OTA ID type 14 is "Reservation", otherwise take the first
+    const ids = asArray(reservation.ResGlobalInfo?.HotelReservationIDs?.HotelReservationID)
+      .filter(id => id?.['@_ResID_Value']);
     const reservationId =
-      reservation.ResGlobalInfo?.HotelReservationIDs?.HotelReservationID?.['@_ResID_Value'] ||
+      (ids.find(id => id['@_ResID_Type'] === '14') || ids[0])?.['@_ResID_Value'] ||
       reservation['@_ResID_Value'] ||
-      'UNKNOWN';
+      '';
 
-    // Extract guest information
-    const guest = reservation.ResGuests?.ResGuest?.Profiles?.ProfileInfo?.Profile?.Customer;
-    const personName = guest?.PersonName;
-    const firstName = personName?.GivenName || '';
-    const surname = personName?.Surname || '';
+    // Extract guest information: the guest marked primary, otherwise the first
+    const guests = asArray(reservation.ResGuests?.ResGuest);
+    const primaryGuest =
+      guests.find(g => ['true', '1'].includes(g?.['@_PrimaryIndicator'])) || guests[0];
+    // A guest can also carry company or travel agent profiles, which have no Customer
+    const guest = asArray(primaryGuest?.Profiles?.ProfileInfo)
+      .map(info => info?.Profile?.Customer)
+      .find(customer => customer);
+    const personName = asArray(guest?.PersonName)[0];
+    const firstName = text(personName?.GivenName);
+    const surname = text(personName?.Surname);
     const guestName = `${firstName} ${surname}`.trim() || 'Unknown Guest';
 
     // Extract contact information
-    const email = guest?.Email || guest?.Email?.['#text'] || '';
-    const phone = guest?.Telephone?.['@_PhoneNumber'] || guest?.Telephone?.PhoneNumber || '';
+    const email = text(guest?.Email);
+    const telephone = asArray(guest?.Telephone)[0];
+    const phone = telephone?.['@_PhoneNumber'] || text(telephone?.PhoneNumber);
 
     // Extract address
-    const address = guest?.Address ? {
-      street: guest.Address.AddressLine || '',
-      city: guest.Address.CityName || '',
-      state: guest.Address.StateProv || '',
-      postalCode: guest.Address.PostalCode || '',
-      country: guest.Address.CountryName || ''
-    } : undefined;
+    const address = parseAddress(guest?.Address);
 
     // Extract room stay information
-    const roomStay = reservation.RoomStays?.RoomStay;
+    const roomStay = asArray(reservation.RoomStays?.RoomStay)[0];
     const timeSpan = roomStay?.TimeSpan;
     const checkInDate = timeSpan?.['@_Start'] || '';
     const checkOutDate = timeSpan?.['@_End'] || '';
-    const roomType = roomStay?.RoomTypes?.RoomType?.['@_RoomTypeCode'] || '';
+    const roomType = asArray(roomStay?.RoomTypes?.RoomType)[0]?.['@_RoomTypeCode'] || '';
 
     // Extract hotel ID
     const hotelId =
-      reservation.ResGlobalInfo?.HotelCode ||
+      text(reservation.ResGlobalInfo?.HotelCode) ||
       reservation['@_HotelCode'] ||
       root['@_HotelCode'] ||
       '';
@@ -179,32 +207,26 @@ function parseHotelReservationNotification(root: any): OperaEvent {
 }
 
 /**
- * Parse Profile Notification (guest profile updates)
+ * Parse one Profile of a Profile Notification (guest profile updates)
  */
-function parseProfileNotification(root: any): OperaEvent {
+function parseProfile(root: any): OperaEvent {
   try {
-    const profile = root.Profile?.Customer;
+    const profile = asArray(root?.Customer)[0];
     if (!profile) {
       throw new Error('No Profile found in message');
     }
 
-    const personName = profile.PersonName;
-    const firstName = personName?.GivenName || '';
-    const surname = personName?.Surname || '';
+    const personName = asArray(profile.PersonName)[0];
+    const firstName = text(personName?.GivenName);
+    const surname = text(personName?.Surname);
     const guestName = `${firstName} ${surname}`.trim() || 'Unknown Guest';
 
-    const email = profile.Email || '';
-    const phone = profile.Telephone?.['@_PhoneNumber'] || '';
+    const email = text(profile.Email);
+    const phone = asArray(profile.Telephone)[0]?.['@_PhoneNumber'] || '';
 
-    const address = profile.Address ? {
-      street: profile.Address.AddressLine || '',
-      city: profile.Address.CityName || '',
-      state: profile.Address.StateProv || '',
-      postalCode: profile.Address.PostalCode || '',
-      country: profile.Address.CountryName || ''
-    } : undefined;
+    const address = parseAddress(profile.Address);
 
-    const profileId = profile['@_ProfileID'] || 'UNKNOWN';
+    const profileId = profile['@_ProfileID'] || root['@_ProfileID'] || '';
 
     return {
       eventType: 'profile.updated',
@@ -225,6 +247,20 @@ function parseProfileNotification(root: any): OperaEvent {
 }
 
 /**
+ * Parse the first Address of a Customer
+ */
+function parseAddress(value: any): OperaAddress | undefined {
+  const address = asArray(value)[0];
+  return address ? {
+    street: asArray(address.AddressLine).map(text).filter(Boolean).join('\n'),
+    city: text(address.CityName),
+    state: text(address.StateProv),
+    postalCode: text(address.PostalCode),
+    country: text(address.CountryName)
+  } : undefined;
+}
+
+/**
  * Generic parser for unknown OXI message types
  */
 function parseGenericOxiMessage(root: any, messageType: string): OperaEvent {
@@ -232,10 +268,10 @@ function parseGenericOxiMessage(root: any, messageType: string): OperaEvent {
 
   // Try to extract common fields from various locations
   const reservationId =
-    root.ReservationID ||
+    text(root.ReservationID) ||
     root['@_ReservationID'] ||
     root['@_ID'] ||
-    'UNKNOWN';
+    '';
 
   return {
     eventType: 'generic.event',

@@ -50,17 +50,17 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
     const contentType = event.headers['content-type'] || event.headers['Content-Type'] || '';
     const bodyContent = event.body;
 
-    let operaEvent: OperaEvent;
+    let operaEvents: OperaEvent[];
     try {
       // Check if it's XML (OXI format) or JSON (OPERA Cloud format)
       const isXmlContent = isXml(bodyContent) || contentType.includes('xml');
 
       if (isXmlContent) {
         logger.info('Detected OXI XML format - parsing as XML');
-        operaEvent = parseOxiXml(bodyContent);
+        operaEvents = parseOxiXml(bodyContent);
       } else {
         logger.info('Detected JSON format - parsing as JSON');
-        operaEvent = JSON.parse(bodyContent);
+        operaEvents = [JSON.parse(bodyContent)];
       }
     } catch (error) {
       logger.error('Failed to parse request body', {
@@ -71,51 +71,55 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
       return errorResponse(400, 'Invalid request body format (expected JSON or XML)');
     }
 
-    // Basic validation
-    if (!operaEvent.eventType || !operaEvent.reservationId) {
-      logger.warn('Missing required fields in OPERA event', { operaEvent });
-      return errorResponse(400, 'Missing required fields: eventType and reservationId');
+    // Basic validation, before anything is queued
+    for (const operaEvent of operaEvents) {
+      if (!operaEvent.eventType || !operaEvent.reservationId) {
+        logger.warn('Missing required fields in OPERA event', { operaEvent });
+        return errorResponse(400, 'Missing required fields: eventType and reservationId');
+      }
     }
 
-    logger.setContext({ operaEventId: operaEvent.reservationId });
+    for (const operaEvent of operaEvents) {
+      logger.setContext({ operaEventId: operaEvent.reservationId });
 
-    // Prepare SQS message
-    const messageBody: SQSMessageBody = {
-      operaEvent,
-      receivedAt: new Date().toISOString(),
-      webhookId: requestId
-    };
+      // Prepare SQS message
+      const messageBody: SQSMessageBody = {
+        operaEvent,
+        receivedAt: new Date().toISOString(),
+        webhookId: requestId
+      };
 
-    // Send to SQS
-    logger.info('Sending message to SQS', { queueUrl: QUEUE_URL });
+      // Send to SQS
+      logger.info('Sending message to SQS', { queueUrl: QUEUE_URL });
 
-    const command = new SendMessageCommand({
-      QueueUrl: QUEUE_URL,
-      MessageBody: JSON.stringify(messageBody),
-      MessageAttributes: {
-        eventType: {
-          DataType: 'String',
-          StringValue: operaEvent.eventType
-        },
-        reservationId: {
-          DataType: 'String',
-          StringValue: operaEvent.reservationId
+      const command = new SendMessageCommand({
+        QueueUrl: QUEUE_URL,
+        MessageBody: JSON.stringify(messageBody),
+        MessageAttributes: {
+          eventType: {
+            DataType: 'String',
+            StringValue: operaEvent.eventType
+          },
+          reservationId: {
+            DataType: 'String',
+            StringValue: operaEvent.reservationId
+          }
         }
-      }
-    });
+      });
 
-    await sqsClient.send(command);
+      await sqsClient.send(command);
 
-    logger.info('Successfully queued OPERA event', {
-      eventType: operaEvent.eventType,
-      reservationId: operaEvent.reservationId
-    });
+      logger.info('Successfully queued OPERA event', {
+        eventType: operaEvent.eventType,
+        reservationId: operaEvent.reservationId
+      });
+    }
 
     return {
       statusCode: 200,
       body: JSON.stringify({
         message: 'Event received and queued successfully',
-        reservationId: operaEvent.reservationId
+        reservationId: operaEvents.map(e => e.reservationId).join(', ')
       }),
       headers: {
         'Content-Type': 'application/json'

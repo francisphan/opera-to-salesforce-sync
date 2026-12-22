@@ -44,12 +44,12 @@ DeadLetterQueue:
 ```yaml
 AlertTopic:
   Properties:
-    KmsMasterKeyId: alias/aws/sns  # AWS-managed KMS key
+    KmsMasterKeyId: !Ref AlertTopicKey  # Customer-managed KMS key CloudWatch may use
 ```
 
 **Impact:**
 - ✅ Alarm messages encrypted at rest
-- ✅ Uses AWS-managed key (no cost for key storage)
+- ✅ Uses a customer-managed key (~$1/month), because CloudWatch alarms cannot publish to a topic encrypted with alias/aws/sns
 - ✅ Small cost for KMS API calls (~$0.03/month)
 - ✅ Protects operational metadata
 

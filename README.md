@@ -140,7 +140,7 @@ During the guided deployment, provide:
 - **AWS Region**: Same region where you created secrets (e.g., `us-east-1`)
 - **SalesforceSecretName**: `opera-sync/salesforce` (default)
 - **OperaSecretName**: `opera-sync/opera` (default, optional)
-- **AlertEmails**: Email addresses for alarm notifications (comma-separated, optional)
+- **AlertEmails**: Email addresses for alarm notifications (comma-separated without spaces, up to 5, optional)
   - Example: `admin@example.com,ops@example.com`
   - Leave empty to skip email notifications
 - Confirm changeset: `y`
