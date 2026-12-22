@@ -24,7 +24,9 @@ Parameters:
   AlertEmails:
     Type: String
     Default: ""
-    Description: Comma-separated list of email addresses to receive CloudWatch alarm notifications (e.g. admin@example.com,ops@example.com). Leave empty to skip email notifications.
+    Description: Comma-separated list of up to 5 email addresses to receive CloudWatch alarm notifications (e.g. admin@example.com,ops@example.com). Leave empty to skip email notifications.
+    AllowedPattern: '^$|^[^,\s]+@[^,\s]+(,[^,\s]+@[^,\s]+){0,4}$'
+    ConstraintDescription: Up to 5 email addresses separated by commas, without spaces
 
   SlackWebhookUrl:
     Type: String
@@ -34,6 +36,11 @@ Parameters:
 
 Conditions:
   HasAlertEmails: !Not [!Equals [!Ref AlertEmails, '']]
+  # The added commas make the list at least 5 long, so every index exists
+  HasAlertEmail2: !And [!Condition HasAlertEmails, !Not [!Equals [!Select [1, !Split [',', !Sub '${AlertEmails},,,,']], '']]]
+  HasAlertEmail3: !And [!Condition HasAlertEmails, !Not [!Equals [!Select [2, !Split [',', !Sub '${AlertEmails},,,,']], '']]]
+  HasAlertEmail4: !And [!Condition HasAlertEmails, !Not [!Equals [!Select [3, !Split [',', !Sub '${AlertEmails},,,,']], '']]]
+  HasAlertEmail5: !And [!Condition HasAlertEmails, !Not [!Equals [!Select [4, !Split [',', !Sub '${AlertEmails},,,,']], '']]]
   HasSlackWebhook: !Not [!Equals [!Ref SlackWebhookUrl, '']]
   HasAnyAlerts: !Or [!Condition HasAlertEmails, !Condition HasSlackWebhook]
 
@@ -58,6 +65,29 @@ Resources:
       MessageRetentionPeriod: 1209600  # 14 days
       SqsManagedSseEnabled: true  # Enable encryption at rest
 
+  # Key for the alert topic. CloudWatch alarms cannot publish to a topic encrypted
+  # with the AWS-managed key (alias/aws/sns), because its policy cannot be changed.
+  AlertTopicKey:
+    Type: AWS::KMS::Key
+    Condition: HasAnyAlerts
+    Properties:
+      Description: Encrypts the OPERA Salesforce sync alert topic
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: kms:*
+            Resource: '*'
+          - Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey*
+            Resource: '*'
+
   # SNS Topic for CloudWatch Alarms
   AlertTopic:
     Type: AWS::SNS::Topic
@@ -65,7 +95,48 @@ Resources:
     Properties:
       TopicName: opera-sync-alerts
       DisplayName: OPERA Salesforce Sync Alerts
-      KmsMasterKeyId: alias/aws/sns  # Enable encryption at rest
+      KmsMasterKeyId: !Ref AlertTopicKey  # Enable encryption at rest
+
+  # Email subscriptions, one per address in AlertEmails (each must be confirmed by its owner)
+  AlertEmailSubscription1:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmails
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Select [0, !Split [',', !Sub '${AlertEmails},,,,']]
+
+  AlertEmailSubscription2:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail2
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Select [1, !Split [',', !Sub '${AlertEmails},,,,']]
+
+  AlertEmailSubscription3:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail3
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Select [2, !Split [',', !Sub '${AlertEmails},,,,']]
+
+  AlertEmailSubscription4:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail4
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Select [3, !Split [',', !Sub '${AlertEmails},,,,']]
+
+  AlertEmailSubscription5:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail5
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Select [4, !Split [',', !Sub '${AlertEmails},,,,']]
 
   # Lambda Function to forward SNS to Slack
   SlackNotifierFunction:
@@ -259,6 +330,8 @@ Resources:
             Queue: !GetAtt OperaEventsQueue.Arn
             BatchSize: 10
             MaximumBatchingWindowInSeconds: 5
+            FunctionResponseTypes:
+              - ReportBatchItemFailures  # Retry only the failed records
 
   # CloudWatch Alarm for Processor errors
   ProcessorErrorAlarm:

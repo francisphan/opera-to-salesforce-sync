@@ -3,7 +3,7 @@
  * Processes OPERA events from SQS and syncs to Salesforce
  */
 
-import { SQSEvent, SQSRecord } from 'aws-lambda';
+import { SQSBatchResponse, SQSEvent, SQSRecord } from 'aws-lambda';
 import { logger } from '../shared/logger';
 import { SQSMessageBody, OperaEvent, ProcessingResult } from '../shared/types';
 import { createSalesforceClient } from './salesforce';
@@ -20,24 +20,24 @@ async function getSalesforceClient() {
   return salesforceClient;
 }
 
-export async function handler(event: SQSEvent): Promise<void> {
+export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
   logger.info('Processing SQS batch', { messageCount: event.Records.length });
 
   const results: ProcessingResult[] = [];
+  const batchItemFailures: SQSBatchResponse['batchItemFailures'] = [];
 
   for (const record of event.Records) {
-    try {
-      const result = await processRecord(record);
-      results.push(result);
+    const result = await processRecord(record);
+    results.push(result);
 
-      if (!result.success) {
-        // Throw error to trigger SQS retry mechanism
-        throw new Error(`Failed to process event ${result.operaEventId}: ${result.error}`);
-      }
-    } catch (error) {
-      logger.error('Error processing SQS record', error);
-      // Re-throw to trigger SQS retry and eventual DLQ
-      throw error;
+    if (!result.success) {
+      logger.error('Error processing SQS record', {
+        messageId: record.messageId,
+        operaEventId: result.operaEventId,
+        error: result.error
+      });
+      // Only this record is redelivered, and eventually sent to the DLQ
+      batchItemFailures.push({ itemIdentifier: record.messageId });
     }
   }
 
@@ -46,6 +46,14 @@ export async function handler(event: SQSEvent): Promise<void> {
     successful: results.filter(r => r.success).length,
     failed: results.filter(r => !r.success).length
   });
+
+  // Reported failures do not count as Lambda errors. If nothing succeeded, fail the
+  // invocation so an outage still reaches the processor error alarm.
+  if (batchItemFailures.length > 0 && batchItemFailures.length === event.Records.length) {
+    throw new Error(`All ${event.Records.length} records in the batch failed`);
+  }
+
+  return { batchItemFailures };
 }
 
 async function processRecord(record: SQSRecord): Promise<ProcessingResult> {
