@@ -233,6 +233,12 @@ WHERE Opera_Reservation_Id__c = 'TEST12345'
 - Room type
 - Hotel ID
 
+**Repeated elements:**
+- Each `HotelReservation` is queued as its own event
+- Guest: the `ResGuest` with `PrimaryIndicator="true"`, otherwise the first
+- Reservation ID: the `HotelReservationID` with `ResID_Type="14"` (Reservation), otherwise the first
+- A message with a reservation that has no ID is rejected with 400 and nothing is queued
+
 ### 2. Profile Notification
 
 **Message Type:** `OTA_ProfileNotifRQ`
@@ -250,7 +256,7 @@ WHERE Opera_Reservation_Id__c = 'TEST12345'
 
 For unrecognized message types, the parser:
 - Logs a warning
-- Attempts to extract common fields
+- Attempts to extract common fields (a message without a reservation ID is rejected with 400)
 - Includes raw parsed data for manual review
 - Maps to: `generic.event`
 

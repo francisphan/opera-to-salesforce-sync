@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "description": "AWS Lambda integration to sync OPERA Cloud events to Salesforce",
   "main": "dist/index.js",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc && npm run bundle",
     "bundle": "esbuild src/receiver/handler.ts --bundle --platform=node --target=node20 --outfile=dist/receiver/handler.js --external:@aws-sdk/* && esbuild src/processor/handler.ts --bundle --platform=node --target=node20 --outfile=dist/processor/handler.js --external:@aws-sdk/*",
     "watch": "tsc --watch",
-    "test": "echo \"No tests yet\" && exit 0"
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "keywords": [
     "opera",
@@ -29,6 +32,7 @@
     "@types/jsforce": "^1.11.6",
     "@types/node": "^20.17.9",
     "esbuild": "^0.24.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2"
   }
 }
